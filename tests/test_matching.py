@@ -115,6 +115,14 @@ def test_a_remote_role_survives_a_named_place_it_does_not_match():
     assert not criteria.matches(posting(location="Leeds, UK", remote=False))
 
 
+def test_a_remote_role_tied_to_another_country_is_dropped():
+    """A remote advert limited to Canada is not remote from London."""
+    criteria = Criteria(locations=("london", "remote"))
+    assert not criteria.matches(posting(location="Canada Only", remote=True))
+    assert not criteria.matches(posting(location="Remote - US", remote=True))
+    assert criteria.matches(posting(location="Remote - UK", remote=True))
+
+
 def test_title_hits_score_higher_than_body_hits():
     criteria = Criteria(keywords=("python",))
     assert criteria.score(posting(title="Python Developer")) > criteria.score(
