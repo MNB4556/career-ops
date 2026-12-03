@@ -32,6 +32,14 @@ _INFLECTIONS = ("s", "es", "ed", "ing", "ship", "ships")
 
 _YEAR = re.compile(r"\b(20\d{2})\b")
 
+# Some boards mark a remote advert with the one country it is limited to.
+# "Canada Only" is not a job you can do from London, however it is tagged.
+_FOREIGN_PLACES = re.compile(
+    r"\b(?:canada|united states|usa|us|america|india|australia|germany|france|"
+    r"netherlands|brazil|japan|singapore|poland|spain|mexico|argentina|philippines)\b"
+)
+_UK_PLACES = re.compile(r"\b(?:uk|united kingdom|england|scotland|wales|britain|london)\b")
+
 # What a later start costs. Roughly one strong term hit, so a role starting next
 # year never outranks a similar one that starts now, while still beating nothing.
 _DEFERRED_PENALTY = 4
@@ -142,14 +150,22 @@ class Criteria:
             return False
         if not self._salary_fits(posting):
             return False
-        if self.locations and not posting.remote:
+        if self.locations:
             # A remote advert is location-independent, so it survives whatever
             # the locations list says: asking for "London or remote" must not
-            # drop a remote role that happens to name Leeds. A named on-site
-            # role still has to match, and one with no place at all is not
-            # worth guessing at.
+            # drop a remote role that happens to name Leeds. The exception is a
+            # remote advert tied to another country - "Canada Only" cannot be
+            # done from London. A named on-site role still has to match, and
+            # one with no place at all is not worth guessing at.
             location = normalise(posting.location or "")
-            if not location or not _contains(self.locations, location):
+            if posting.remote:
+                if (
+                    location
+                    and _FOREIGN_PLACES.search(location)
+                    and not _UK_PLACES.search(location)
+                ):
+                    return False
+            elif not location or not _contains(self.locations, location):
                 return False
         terms = (*self.keywords, *self.require)
         if terms and not _contains(terms, self._named(posting)):
